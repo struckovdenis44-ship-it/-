@@ -1,0 +1,646 @@
+index.html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Шашки онлайн</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#16241d;color:#f2ead8;font-family:"PT Sans",Arial,sans-serif;min-height:100vh}
+  .wrap{max-width:560px;margin:0 auto;padding:16px}
+  h1{font-size:30px;margin:10px 0 4px;letter-spacing:1px}
+  .sub{color:#b9c9b3;font-size:15px;margin:0 0 20px}
+  .screen{display:none}
+  .screen.active{display:block}
+  .opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:#1f3529;border:1px solid #2e4a3a;
+       color:#f2ead8;border-radius:14px;padding:14px 16px;margin:0 0 12px;cursor:pointer;font-family:inherit;transition:background .15s,transform .1s}
+  .opt:hover{background:#274434}
+  .opt:active{transform:scale(.98)}
+  .opt svg{flex:none}
+  .opt b{display:block;font-size:18px}
+  .opt span{display:block;font-size:14px;color:#a9bda5;margin-top:2px}
+  .btn{background:#e0b25a;color:#1c150c;border:none;border-radius:12px;padding:13px 18px;font-size:17px;font-weight:700;
+       width:100%;font-family:inherit;cursor:pointer;transition:filter .15s}
+  .btn:hover{filter:brightness(1.08)}
+  .btn2{background:transparent;color:#f2ead8;border:1px solid #4c6a58;border-radius:12px;padding:12px 18px;font-size:16px;
+        width:100%;font-family:inherit;cursor:pointer;margin-top:10px}
+  .btn2:hover{background:#22392d}
+  input[type=text]{width:100%;background:#0f1b15;border:1px solid #3a5a48;color:#f2ead8;border-radius:12px;
+        padding:13px 14px;font-size:20px;font-family:inherit;letter-spacing:4px;text-transform:uppercase;text-align:center}
+  .panel{background:#1f3529;border:1px solid #2e4a3a;border-radius:14px;padding:16px;margin-bottom:14px}
+  .label{font-size:14px;color:#a9bda5;margin:0 0 8px}
+  .topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .back{background:transparent;border:1px solid #4c6a58;color:#f2ead8;border-radius:10px;padding:8px 12px;font-size:15px;cursor:pointer;font-family:inherit}
+  .code-chip{margin-left:auto;background:#0f1b15;border:1px solid #3a5a48;border-radius:10px;padding:6px 10px;font-size:14px;color:#e0b25a;letter-spacing:2px}
+  .status{min-height:24px;font-size:16px;margin-bottom:8px;color:#e0b25a;font-weight:700}
+  .scorebar{display:flex;justify-content:space-between;font-size:15px;color:#c8d5c1;margin-bottom:8px}
+  #board{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1/1;width:min(94vw,480px);margin:0 auto;
+         border:6px solid #6b4a2b;border-radius:8px;overflow:hidden}
+  .cell{position:relative;cursor:pointer}
+  .cell.light{background:#ecd9b0}
+  .cell.dark{background:#a5672f}
+  .cell.tgt::after{content:"";position:absolute;inset:26%;border-radius:50%;background:rgba(255,213,74,.75);box-shadow:0 0 0 2px rgba(255,213,74,.9)}
+  .cell.sel::before{content:"";position:absolute;inset:0;background:rgba(255,213,74,.28)}
+  .cell.last::before{content:"";position:absolute;inset:0;background:rgba(120,220,150,.22)}
+  .piece{position:absolute;inset:7%;border-radius:50%;display:flex;align-items:center;justify-content:center;
+         transition:transform .12s}
+  .piece.w{background:#f6ecd9;border:2px solid #8a6a3c;box-shadow:inset 0 -3px 6px rgba(0,0,0,.25)}
+  .piece.b{background:#26262e;border:2px solid #6a6a78;box-shadow:inset 0 -3px 6px rgba(255,255,255,.12)}
+  .piece.k{box-shadow:inset 0 -3px 6px rgba(0,0,0,.25),0 0 0 3px #e0b25a}
+  .piece svg{width:46%;height:46%}
+  .overlay{position:fixed;inset:0;background:rgba(10,18,14,.82);display:none;align-items:center;justify-content:center;z-index:10}
+  .overlay.show{display:flex}
+  .modal{background:#1f3529;border:1px solid #3a5a48;border-radius:16px;padding:22px;max-width:340px;width:90%;text-align:center}
+  .modal h2{margin:0 0 6px;font-size:24px}
+  .modal p{margin:0 0 16px;color:#c8d5c1}
+  .hist-row{display:flex;justify-content:space-between;gap:8px;padding:9px 4px;border-bottom:1px solid #2e4a3a;font-size:15px}
+  .hist-row:last-child{border-bottom:none}
+  .res-win{color:#8fd39a;font-weight:700}.res-loss{color:#e28b7d;font-weight:700}.res-draw{color:#e0b25a;font-weight:700}
+  .totals{display:flex;gap:10px;margin-bottom:14px}
+  .tbox{flex:1;background:#1f3529;border:1px solid #2e4a3a;border-radius:12px;padding:10px;text-align:center}
+  .tbox b{display:block;font-size:22px}
+  .tbox span{font-size:13px;color:#a9bda5}
+  .msg{background:#3a2f16;border:1px solid #e0b25a;color:#f6e2ae;border-radius:12px;padding:12px 14px;font-size:15px;margin:10px 0}
+  .hint{font-size:14px;color:#a9bda5;margin:8px 0}
+  a{color:#e0b25a}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- МЕНЮ -->
+  <section id="scr-menu" class="screen active">
+    <h1>Шашки</h1>
+    <p class="sub">Русские шашки: рубить обязательно, дамка ходит на любое число полей</p>
+
+    <button class="opt" id="opt-local">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect x="4" y="4" width="32" height="32" rx="4" stroke="#e0b25a" stroke-width="2"/><circle cx="14" cy="14" r="5" fill="#f6ecd9"/><circle cx="26" cy="26" r="5" fill="#26262e" stroke="#6a6a78"/></svg>
+      <span><b>С другом на одном телефоне</b><span>По очереди передавайте устройство</span></span>
+    </button>
+
+    <button class="opt" id="opt-bot">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><rect x="8" y="12" width="24" height="18" rx="4" stroke="#e0b25a" stroke-width="2"/><circle cx="16" cy="21" r="2.5" fill="#e0b25a"/><circle cx="24" cy="21" r="2.5" fill="#e0b25a"/><path d="M20 12V6M16 6h8" stroke="#e0b25a" stroke-width="2" stroke-linecap="round"/></svg>
+      <span><b>Против компьютера</b><span>Играете белыми против бота</span></span>
+    </button>
+
+    <button class="opt" id="opt-online">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><circle cx="20" cy="20" r="14" stroke="#e0b25a" stroke-width="2"/><path d="M6 20h28M20 6c-5 4-5 24 0 28M20 6c5 4 5 24 0 28" stroke="#e0b25a" stroke-width="2"/></svg>
+      <span><b>Игра по сети</b><span>С разных телефонов и ПК — по коду игры</span></span>
+    </button>
+
+    <button class="opt" id="opt-res">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none"><path d="M10 8h20v6a10 10 0 0 1-20 0V8z" stroke="#e0b25a" stroke-width="2"/><path d="M10 10H6a6 6 0 0 0 6 7M30 10h4a6 6 0 0 1-6 7M20 28v5M14 33h12" stroke="#e0b25a" stroke-width="2" stroke-linecap="round"/></svg>
+      <span><b>Результаты партий</b><span>Счёт и история ваших игр</span></span>
+    </button>
+  </section>
+
+  <!-- ОНЛАЙН: СОЗДАТЬ / ВОЙТИ -->
+  <section id="scr-online" class="screen">
+    <div class="topbar"><button class="back" data-to="menu">← Назад</button></div>
+    <div class="panel">
+      <p class="label">Создать игру</p>
+      <button class="btn" id="btn-host">Создать игру и получить код</button>
+      <div id="host-info"></div>
+    </div>
+    <div class="panel">
+      <p class="label">Присоединиться к игре</p>
+      <input type="text" id="join-code" maxlength="6" placeholder="КОД" autocomplete="off">
+      <button class="btn2" id="btn-join">Подключиться</button>
+    </div>
+    <p class="hint">Оба игрока должны быть на сайте в одно и то же время. Передайте другу код игры — он введёт его у себя.</p>
+  </section>
+
+  <!-- ДОСКА -->
+  <section id="scr-board" class="screen">
+    <div class="topbar">
+      <button class="back" id="btn-quit">← Меню</button>
+      <div class="code-chip" id="room-chip" style="display:none"></div>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="scorebar" id="scorebar"></div>
+    <div id="board"></div>
+    <button class="btn2" id="btn-resign" style="margin-top:14px">Сдаться</button>
+    <div class="msg" id="net-msg" style="display:none"></div>
+  </section>
+
+  <!-- РЕЗУЛЬТАТЫ -->
+  <section id="scr-res" class="screen">
+    <div class="topbar"><button class="back" data-to="menu">← Назад</button></div>
+    <h1 style="font-size:24px">Результаты партий</h1>
+    <div class="totals" id="totals"></div>
+    <div class="panel" id="hist-list"></div>
+    <button class="btn2" id="btn-clear">Очистить историю</button>
+  </section>
+
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="ov-title"></h2>
+    <p id="ov-text"></p>
+    <button class="btn" id="ov-again">Играть снова</button>
+    <button class="btn2" id="ov-menu">В меню</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const N = 8;
+let board, turn = "w", selected = null, chainPos = null, lastMoveSteps = [];
+let noCap = 0, gameOver = null, mode = null, myColor = null, applyingRemote = false, botTimer = null;
+let peer = null, conn = null, myCode = "";
+const $ = id => document.getElementById(id);
+
+function inb(r, c){ return r >= 0 && r < 8 && c >= 0 && c < 8; }
+
+function initBoard(){
+  board = [];
+  for(let r = 0; r < 8; r++) board.push(new Array(8).fill(null));
+  for(let r = 0; r < 3; r++) for(let c = 0; c < 8; c++) if((r + c) % 2 === 1) board[r][c] = {c:"b", k:false};
+  for(let r = 5; r < 8; r++) for(let c = 0; c < 8; c++) if((r + c) % 2 === 1) board[r][c] = {c:"w", k:false};
+  turn = "w"; selected = null; chainPos = null; lastMoveSteps = []; noCap = 0; gameOver = null;
+}
+
+function dirsFor(p){
+  if(p.k) return [[-1,-1],[-1,1],[1,-1],[1,1]];
+  return p.c === "w" ? [[-1,-1],[-1,1]] : [[1,-1],[1,1]];
+}
+
+function simpleMoves(r, c){
+  const p = board[r][c]; if(!p) return [];
+  const res = [];
+  if(p.k){
+    for(const d of dirsFor(p)){
+      let i = 1;
+      while(inb(r + d[0]*i, c + d[1]*i) && !board[r + d[0]*i][c + d[1]*i]){ res.push([r + d[0]*i, c + d[1]*i]); i++; }
+    }
+  } else {
+    for(const d of dirsFor(p)){
+      const nr = r + d[0], nc = c + d[1];
+      if(inb(nr, nc) && !board[nr][nc]) res.push([nr, nc]);
+    }
+  }
+  return res;
+}
+
+function jumpMoves(r, c){
+  const p = board[r][c]; if(!p) return [];
+  const res = [];
+  const dirs = dirsFor(p);
+  if(p.k){
+    for(const d of dirs){
+      let i = 1;
+      while(inb(r + d[0]*i, c + d[1]*i)){
+        const q = board[r + d[0]*i][c + d[1]*i];
+        if(!q){ i++; continue; }
+        if(q.c === p.c) break;
+        let j = i + 1;
+        while(inb(r + d[0]*j, c + d[1]*j) && !board[r + d[0]*j][c + d[1]*j]){
+          res.push({to:[r + d[0]*j, c + d[1]*j], over:[r + d[0]*i, c + d[1]*i]});
+          j++;
+        }
+        break;
+      }
+    }
+  } else {
+    for(const d of dirs){
+      const mr = r + d[0], mc = c + d[1], lr = r + 2*d[0], lc = c + 2*d[1];
+      if(inb(lr, lc) && board[mr][mc] && board[mr][mc].c !== p.c && !board[lr][lc])
+        res.push({to:[lr, lc], over:[mr, mc]});
+    }
+  }
+  return res;
+}
+
+function anyCapture(color){
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){
+    const p = board[r][c];
+    if(p && p.c === color && jumpMoves(r, c).length) return true;
+  }
+  return false;
+}
+
+function piecesHaveMoves(color){
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){
+    const p = board[r][c];
+    if(p && p.c === color && (jumpMoves(r, c).length || simpleMoves(r, c).length)) return true;
+  }
+  return false;
+}
+
+function applyStep(st){
+  const p = board[st.from[0]][st.from[1]];
+  board[st.from[0]][st.from[1]] = null;
+  if(st.over){ board[st.over[0]][st.over[1]] = null; }
+  let promoted = false;
+  if(p && !p.k && ((p.c === "w" && st.to[0] === 0) || (p.c === "b" && st.to[0] === 7))){ p.k = true; promoted = true; }
+  board[st.to[0]][st.to[1]] = p;
+  return promoted;
+}
+
+function cellClick(r, c){
+  if(gameOver || botTimer) return;
+  if(mode === "online" && turn !== myColor) return;
+  if(mode === "bot" && turn === "b") return;
+  if(chainPos){
+    const opts = jumpMoves(chainPos[0], chainPos[1]);
+    const hit = opts.find(o => o.to[0] === r && o.to[1] === c);
+    if(hit) doStep({from:chainPos, to:hit.to, over:hit.over});
+    else if(!(r === chainPos[0] && c === chainPos[1])) flash();
+    return;
+  }
+  const p = board[r][c];
+  const captureTurn = anyCapture(turn);
+  if(p && p.c === turn && (!captureTurn || jumpMoves(r, c).length)){
+    selected = [r, c]; render(); return;
+  }
+  if(selected){
+    const opts = captureTurn ? jumpMoves(selected[0], selected[1]) : simpleMoves(selected[0], selected[1]);
+    let hit = null;
+    for(const o of opts){
+      const to = Array.isArray(o) ? o : o.to;
+      if(to[0] === r && to[1] === c){ hit = o; break; }
+    }
+    if(hit){
+      const st = captureTurn ? {from:selected, to:hit.to, over:hit.over} : {from:selected, to:(Array.isArray(hit) ? hit : hit.to)};
+      doStep(st);
+    } else if(!p) flash();
+  }
+}
+
+function doStep(st){
+  applyStep(st);
+  lastMoveSteps.push(st);
+  if(st.over){
+    const more = jumpMoves(st.to[0], st.to[1]);
+    if(more.length){
+      if(mode === "bot" && turn === "b"){
+        const o = more[Math.floor(Math.random() * more.length)];
+        botTimer = setTimeout(() => { botTimer = null; doStep({from:st.to, to:o.to, over:o.over}); }, 420);
+        render(); return;
+      }
+      chainPos = [st.to[0], st.to[1]]; selected = chainPos; render(); return;
+    }
+  }
+  finishMove(true);
+}
+
+function finishMove(local){
+  const seq = lastMoveSteps.slice(); lastMoveSteps = [];
+  chainPos = null; selected = null;
+  const captured = seq.some(s => s.over);
+  if(!captured){
+    let onlyKings = true;
+    for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){ const q = board[r][c]; if(q && !q.k) onlyKings = false; }
+    if(onlyKings) noCap++; else noCap = 0;
+  } else noCap = 0;
+  const next = turn === "w" ? "b" : "w";
+  if(noCap >= 30){ endGame(null); return; }
+  if(!piecesHaveMoves(next)){ endGame(turn); return; }
+  turn = next;
+  if(!applyingRemote && mode === "online" && conn && conn.open) conn.send({t:"move", seq:seq});
+  render();
+  if(mode === "bot" && turn === "b" && !gameOver){
+    botTimer = setTimeout(botMove, 500);
+  }
+}
+
+function applyRemote(seq){
+  applyingRemote = true;
+  for(const st of seq){ applyStep(st); lastMoveSteps.push(st); }
+  finishMove(false);
+  applyingRemote = false;
+}
+
+function botMove(){
+  botTimer = null;
+  if(gameOver || turn !== "b") return;
+  const caps = [];
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){
+    const p = board[r][c];
+    if(p && p.c === "b" && jumpMoves(r, c).length) caps.push([r, c]);
+  }
+  if(caps.length){
+    const from = caps[Math.floor(Math.random() * caps.length)];
+    const opts = jumpMoves(from[0], from[1]);
+    const o = opts[Math.floor(Math.random() * opts.length)];
+    doStep({from:from, to:o.to, over:o.over});
+    return;
+  }
+  const mv = [];
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){
+    const p = board[r][c];
+    if(p && p.c === "b") for(const to of simpleMoves(r, c)) mv.push({from:[r, c], to:to});
+  }
+  if(!mv.length){ endGame("w"); return; }
+  const m = mv[Math.floor(Math.random() * mv.length)];
+  doStep({from:m.from, to:m.to});
+}
+
+function endGame(winColor){
+  gameOver = {w:winColor};
+  if(botTimer){ clearTimeout(botTimer); botTimer = null; }
+  if(winColor !== undefined) pushHistory();
+  showResult();
+  render();
+}
+
+function resign(){
+  if(gameOver) return;
+  if(mode === "online"){
+    if(conn && conn.open) conn.send({t:"resign"});
+    endGame(myColor === "w" ? "b" : "w");
+  } else if(mode === "bot"){
+    endGame("b");
+  } else {
+    endGame(turn === "w" ? "b" : "w");
+  }
+}
+
+function pushHistory(){
+  const me = mode === "bot" ? "w" : (mode === "online" ? myColor : null);
+  let h = [];
+  try{ h = JSON.parse(localStorage.getItem("shashki-history") || "[]"); }catch(e){}
+  h.push({d:new Date().toLocaleDateString("ru-RU"), m:mode, w:gameOver ? gameOver.w : null, me:me});
+  while(h.length > 50) h.shift();
+  try{ localStorage.setItem("shashki-history", JSON.stringify(h)); }catch(e){}
+}
+
+/* ---- отрисовка ---- */
+const CROWN = '<svg viewBox="0 0 24 24" fill="#e0b25a"><path d="M3 18h18l-1.5-9-4.5 4-3-7-3 7-4.5-4z"/></svg>';
+
+function render(){
+  const bc = $("board");
+  bc.innerHTML = "";
+  const viewTurn = turn;
+  const captureTurn = !gameOver && anyCapture(viewTurn) &&
+    !((mode === "online" && turn !== myColor) || (mode === "bot" && turn === "b"));
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){
+    const cell = document.createElement("div");
+    cell.className = "cell " + (((r + c) % 2) ? "dark" : "light");
+    const p = board[r][c];
+    const isLast = lastMoveSteps.some(s =>
+      (s.from[0] === r && s.from[1] === c) || (s.to[0] === r && s.to[1] === c) ||
+      (s.over && s.over[0] === r && s.over[1] === c));
+    if(isLast) cell.classList.add("last");
+    if(p){
+      const pc = document.createElement("div");
+      pc.className = "piece " + p.c + (p.k ? " k" : "");
+      if(p.k) pc.innerHTML = CROWN;
+      cell.appendChild(pc);
+    }
+    if(selected && selected[0] === r && selected[1] === c) cell.classList.add("sel");
+    if(!gameOver && selected && viewTurn === turn &&
+       !((mode === "online" && turn !== myColor) || (mode === "bot" && turn === "b"))){
+      const opts = captureTurn ? jumpMoves(selected[0], selected[1]) : simpleMoves(selected[0], selected[1]);
+      for(const o of opts){
+        const to = Array.isArray(o) ? o : o.to;
+        if(to[0] === r && to[1] === c){ cell.classList.add("tgt"); break; }
+      }
+    }
+    cell.addEventListener("click", () => cellClick(r, c));
+    bc.appendChild(cell);
+  }
+  let wLeft = 0, bLeft = 0;
+  for(let r = 0; r < 8; r++) for(let c = 0; c < 8; c++){ const p = board[r][c]; if(p){ if(p.c === "w") wLeft++; else bLeft++; } }
+  $("scorebar").textContent = "Белые: " + wLeft + "  •  Чёрные: " + bLeft;
+  const st = $("status");
+  if(gameOver){
+    if(gameOver.w === null) st.textContent = "Ничья";
+    else if(mode === "online") st.textContent = gameOver.w === myColor ? "Вы победили!" : "Победа соперника";
+    else if(mode === "bot") st.textContent = gameOver.w === "w" ? "Вы победили!" : "Победил компьютер";
+    else st.textContent = "Победили " + (gameOver.w === "w" ? "белые" : "чёрные");
+  } else if(mode === "online"){
+    st.textContent = turn === myColor ? (chainPos ? "Продолжайте рубить!" : "Ваш ход") : "Ход соперника";
+  } else if(mode === "bot"){
+    st.textContent = turn === "w" ? (chainPos ? "Продолжайте рубить!" : "Ваш ход") : "Компьютер думает…";
+  } else {
+    st.textContent = "Ход " + (turn === "w" ? "белых" : "чёрных") + (chainPos ? " — продолжайте рубить!" : "");
+  }
+}
+
+function flash(){
+  const st = $("status");
+  st.style.color = "#e28b7d";
+  setTimeout(() => { st.style.color = "#e0b25a"; render(); }, 500);
+}
+
+/* ---- экраны ---- */
+function show(name){
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  $("scr-" + name).classList.add("active");
+}
+
+function startGame(m){
+  mode = m;
+  initBoard();
+  $("room-chip").style.display = "none";
+  $("net-msg").style.display = "none";
+  show("board");
+  render();
+}
+
+function showResult(){
+  const t = $("ov-title"), x = $("ov-text");
+  if(gameOver.w === null){ t.textContent = "Ничья"; x.textContent = "30 ходов дамками без взятия."; }
+  else if(mode === "online"){
+    if(gameOver.w === myColor){ t.textContent = "Вы победили!"; x.textContent = "Партия записана в результаты."; }
+    else { t.textContent = "Вы проиграли"; x.textContent = "Партия записана в результаты."; }
+  } else if(mode === "bot"){
+    if(gameOver.w === "w"){ t.textContent = "Вы победили!"; x.textContent = "Партия записана в результаты."; }
+    else { t.textContent = "Компьютер победил"; x.textContent = "Партия записана в результаты."; }
+  } else {
+    t.textContent = "Победили " + (gameOver.w === "w" ? "белые" : "чёрные") + "!";
+    x.textContent = "Партия записана в результаты.";
+  }
+  $("overlay").classList.add("show");
+}
+
+function hideResult(){ $("overlay").classList.remove("show"); }
+
+/* ---- результаты ---- */
+function renderResults(){
+  let h = [];
+  try{ h = JSON.parse(localStorage.getItem("shashki-history") || "[]"); }catch(e){}
+  let win = 0, loss = 0, draw = 0;
+  for(const r of h){
+    if(r.w === null || r.w === undefined) draw++;
+    else if(r.me !== null && r.me !== undefined){ if(r.w === r.me) win++; else loss++; }
+  }
+  $("totals").innerHTML =
+    '<div class="tbox"><b>' + win + '</b><span>побед</span></div>' +
+    '<div class="tbox"><b>' + draw + '</b><span>ничьих</span></div>' +
+    '<div class="tbox"><b>' + loss + '</b><span>поражений</span></div>';
+  const modeName = {bot:"с компьютером", local:"на одном устройстве", online:"по сети"};
+  let html = "";
+  const rows = h.slice(-12).reverse();
+  if(!rows.length) html = '<p class="hint" style="margin:0">Пока партий не было — сыграйте первую!</p>';
+  for(const r of rows){
+    let res;
+    if(r.w === null || r.w === undefined) res = '<span class="res-draw">Ничья</span>';
+    else if(r.me !== null && r.me !== undefined) res = r.w === r.me ? '<span class="res-win">Победа</span>' : '<span class="res-loss">Поражение</span>';
+    else res = r.w === "w" ? '<span class="res-win">Белые</span>' : '<span class="res-loss">Чёрные</span>';
+    html += '<div class="hist-row"><span>' + r.d + " · " + (modeName[r.m] || r.m) + "</span>" + res + "</div>";
+  }
+  $("hist-list").innerHTML = html;
+}
+
+/* ---- сеть ---- */
+const CODE_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+function makeCode(n){
+  let s = "";
+  for(let i = 0; i < n; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  return s;
+}
+
+function netMsg(text){
+  const el = $("net-msg");
+  el.textContent = text;
+  el.style.display = "block";
+}
+
+function cleanupPeer(){
+  if(conn){ try{ conn.close(); }catch(e){} conn = null; }
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
+}
+
+function setupConn(c){
+  conn = c;
+  c.on("data", d => {
+    if(d.t === "start"){ startOnlineGame(d.color); return; }
+    if(d.t === "move") applyRemote(d.seq);
+    else if(d.t === "resign") endGame(myColor);
+    else if(d.t === "again"){ hideResult(); initBoard(); render(); }
+  });
+  c.on("close", () => {
+    conn = null;
+    if(!$("scr-board").classList.contains("active")) return;
+    if(!gameOver) netMsg("Соединение потеряно. Соперник покинул игру.");
+  });
+}
+
+function hostGame(){
+  if(!window.Peer){ netMsg("Для игры по сети нужен интернет. Откройте сайт через интернет и попробуйте снова."); return; }
+  cleanupPeer();
+  myCode = makeCode(5);
+  $("btn-host").textContent = "Создаём…";
+  peer = new Peer("shk-" + myCode, {debug:0});
+  peer.on("open", () => {
+    $("btn-host").textContent = "Код создан заново";
+    $("host-info").innerHTML = '<div class="msg" style="margin-top:12px">Код игры: <b style="letter-spacing:3px;font-size:22px">' + myCode +
+      '</b><br>Передайте его другу. Ждём соперника…</div>';
+  });
+  peer.on("error", e => {
+    if(e.type === "unavailable-id"){ hostGame(); return; }
+    netMsg("Ошибка сети: " + e.type + ". Попробуйте ещё раз.");
+    $("btn-host").textContent = "Создать игру и получить код";
+  });
+  peer.on("connection", c => {
+    if(conn){ c.close(); return; }
+    c.on("open", () => {
+      setupConn(c);
+      myColor = Math.random() < 0.5 ? "w" : "b";
+      c.send({t:"start", color:myColor === "w" ? "b" : "w"});
+      mode = "online";
+      initBoard();
+      $("room-chip").style.display = "";
+      $("room-chip").textContent = "Код: " + myCode;
+      $("net-msg").style.display = "none";
+      $("host-info").innerHTML = "";
+      show("board");
+      render();
+    });
+  });
+}
+
+function joinGame(){
+  const code = $("join-code").value.trim().toUpperCase();
+  if(!code){ netMsg("Введите код игры."); return; }
+  if(!window.Peer){ netMsg("Для игры по сети нужен интернет. Откройте сайт через интернет и попробуйте снова."); return; }
+  cleanupPeer();
+  netMsg("Подключаемся…");
+  peer = new Peer({debug:0});
+  peer.on("open", () => {
+    conn = peer.connect("shk-" + code, {reliable:true});
+    conn.on("open", () => {
+      setupConn(conn);
+      netMsg("Подключено! Ждём начала партии…");
+    });
+    conn.on("error", () => netMsg("Не удалось подключиться. Проверьте код."));
+  });
+  peer.on("error", e => {
+    if(e.type === "peer-unavailable") netMsg("Игра не найдена. Проверьте код — и попросите друга не закрывать сайт.");
+    else netMsg("Ошибка сети: " + e.type);
+  });
+}
+
+function startOnlineGame(color){
+  myColor = color;
+  mode = "online";
+  initBoard();
+  $("room-chip").style.display = "";
+  $("room-chip").textContent = "Код: " + myCode;
+  $("net-msg").style.display = "none";
+  show("board");
+  render();
+}
+
+/* обработчик старта от хоста */
+function startOnlineGameWrap(color){ startOnlineGame(color); }
+
+/* ---- кнопки ---- */
+$("opt-local").addEventListener("click", () => startGame("local"));
+$("opt-bot").addEventListener("click", () => startGame("bot"));
+$("opt-online").addEventListener("click", () => { show("online"); });
+$("opt-res").addEventListener("click", () => { renderResults(); show("res"); });
+document.querySelectorAll(".back").forEach(b => b.addEventListener("click", () => {
+  if(b.dataset.to) show(b.dataset.to);
+}));
+$("btn-host").addEventListener("click", hostGame);
+$("btn-join").addEventListener("click", joinGame);
+$("btn-resign").addEventListener("click", resign);
+$("btn-quit").addEventListener("click", () => {
+  if(botTimer){ clearTimeout(botTimer); botTimer = null; }
+  cleanupPeer();
+  hideResult();
+  show("menu");
+});
+$("btn-clear").addEventListener("click", () => {
+  localStorage.removeItem("shashki-history");
+  renderResults();
+});
+$("ov-again").addEventListener("click", () => {
+  hideResult();
+  if(mode === "online" && conn && conn.open) conn.send({t:"again"});
+  initBoard();
+  render();
+  if(mode === "bot") botTimer = setTimeout(botMove, 500);
+});
+$("ov-menu").addEventListener("click", () => {
+  if(botTimer){ clearTimeout(botTimer); botTimer = null; }
+  cleanupPeer();
+  hideResult();
+  show("menu");
+});
+
+/* отладочный доступ для проверки логики */
+window.__test = {
+  reset(m){ initBoard(); mode = m; gameOver = null; },
+  setPos(list){
+    board = []; for(let r = 0; r < 8; r++) board.push(new Array(8).fill(null));
+    for(const it of list) board[it[0]][it[1]] = {c:it[2], k:!!it[3]};
+    turn = "w"; gameOver = null; lastMoveSteps = []; selected = null; chainPos = null; noCap = 0;
+  },
+  get board(){ return board; },
+  get turn(){ return turn; },
+  step(st){ lastMoveSteps = []; applyingRemote = true; doStep(st); applyingRemote = false; },
+  captures(r, c){ return jumpMoves(r, c); },
+  endsimple(r, c){ return simpleMoves(r, c); }
+};
+
+/* приём старта от хоста — переопределяем setupConn для гостя */
+</script>
+</body>
+</html>
