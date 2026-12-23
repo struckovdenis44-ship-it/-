@@ -1,1 +1,0 @@
-*shashki_ispravlennaya.html
